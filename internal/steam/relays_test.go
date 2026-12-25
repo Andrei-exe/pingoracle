@@ -64,6 +64,26 @@ func TestParseRejectsBadInput(t *testing.T) {
 	}
 }
 
+// The endpoint is not documented, so a field may be renamed one day.
+// The JSON decoder does not complain about that. It leaves the IP empty.
+func TestParseRejectsRelayWithoutIP(t *testing.T) {
+	for name, relay := range map[string]string{
+		"ipv4 renamed": `{"ip": "146.66.155.66", "port_range": [27015, 27060]}`,
+		"ipv4 empty":   `{"ipv4": "", "port_range": [27015, 27060]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			body := `{"success": true, "pops": {"vie": {"desc": "Vienna (Austria)", "relays": [` + relay + `]}}}`
+			pops, err := Parse(strings.NewReader(body))
+			if err == nil {
+				t.Fatalf("got %+v and no error, want an error", pops)
+			}
+			if !strings.Contains(err.Error(), "vie") {
+				t.Errorf("error %q should mention the POP code vie", err)
+			}
+		})
+	}
+}
+
 func TestFetch(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "testdata/sdrconfig.json")
@@ -85,6 +105,13 @@ func TestFetch(t *testing.T) {
 			t.Errorf("err = %v, want it to wrap context.Canceled", err)
 		}
 	})
+}
+
+func TestFetchBadURL(t *testing.T) {
+	// No request can be built from this URL, so nothing is sent.
+	if _, err := Fetch(context.Background(), http.DefaultClient, "://no-scheme"); err == nil {
+		t.Error("got no error for a broken URL, want one")
+	}
 }
 
 func TestFetchBadStatus(t *testing.T) {

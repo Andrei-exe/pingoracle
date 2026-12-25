@@ -22,7 +22,9 @@ The plan and our current step (read it before suggesting what to do next):
 - Tell me plainly when my idea is wrong or a simpler way exists.
 - When a networking concept comes up (TTL, NAT, peering, bufferbloat), explain it briefly using our own code or output.
 
-You may write these without asking: tests, test data, CI and release config, docs, and small mechanical edits such as renames.
+**You write all the tests.** This applies everywhere in the project, without asking. I write the code they check.
+
+You may also write these without asking: test data, CI and release config, docs, and small mechanical edits such as renames.
 
 **Frontend is all yours.** I do not enjoy it and will not write it. Build it end to end, including the design. Default stack: Vue and Tailwind, dark theme. Ask me only about what it should show or do, not how to code it.
 

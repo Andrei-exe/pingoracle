@@ -2,16 +2,16 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 0, step 0.1.
+**Now:** Phase 0, step 0.3.
 
 ## Phase 0: Reality check (one weekend)
 
 Question to answer: do Valve's relays respond to our probes?
 
-- [ ] **0.1 Parse the relay list.** `steam.Parse` in `internal/steam/relays.go`.
+- [x] **0.1 Parse the relay list.** `steam.Parse` in `internal/steam/relays.go`.
   - Learn: JSON decoding, maps, sorting, errors in Go.
   - Done when: `go test ./internal/steam -run Parse` passes.
-- [ ] **0.2 Download it.** `steam.Fetch` in the same file.
+- [x] **0.2 Download it.** `steam.Fetch` in the same file.
   - Learn: `net/http`, `context`, wrapping errors.
   - Done when: `go test ./internal/steam` passes and `go run ./cmd/pingoracle relays` prints the real list.
 - [ ] **0.3 Compute loss and jitter.** `probe.Summarize` in `internal/probe/stats.go`.

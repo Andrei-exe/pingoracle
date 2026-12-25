@@ -2,11 +2,15 @@
 package steam
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/netip"
+	"slices"
 )
 
 // ConfigURL returns the relay list for CS2 (app 730). No API key is needed.
@@ -27,10 +31,26 @@ type Relay struct {
 	PortMax uint16
 }
 
+type relayJSON struct {
+	IPv4      netip.Addr `json:"ipv4"`
+	PortRange [2]uint16  `json:"port_range"`
+}
+
+type popJSON struct {
+	Desc   string      `json:"desc"`
+	Relays []relayJSON `json:"relays"`
+}
+
+type configJSON struct {
+	Success bool               `json:"success"`
+	Pops    map[string]popJSON `json:"pops"`
+}
+
 // Parse decodes a GetSDRConfig response.
 //
 // It returns only POPs that have at least one relay, sorted by Code.
-// It returns an error if the JSON is invalid or if "success" is not true.
+// It returns an error if the JSON is invalid, if "success" is not true, or if a
+// relay has no IP.
 //
 // The response looks like this (see testdata/sdrconfig.json for a real sample):
 //
@@ -44,15 +64,40 @@ type Relay struct {
 //	  }
 //	}
 func Parse(r io.Reader) ([]POP, error) {
-	// TODO(andrei): ROADMAP 0.1
-	//
-	// Hints:
-	//   - Define small unexported structs with `json:"..."` tags that mirror the
-	//     response, decode into them, then convert to []POP.
-	//   - "pops" is a JSON object with changing keys, so it maps to a Go map.
-	//   - Go randomizes map iteration order. That is why the result must be sorted.
-	//   - netip.Addr can be decoded straight from a JSON string.
-	return nil, errors.New("steam.Parse: not implemented yet (ROADMAP 0.1)")
+	var pops []POP
+	var config configJSON
+	if err := json.NewDecoder(r).Decode(&config); err != nil {
+		return nil, fmt.Errorf("decode relay list: %w", err)
+	}
+	if !config.Success {
+		return nil, errors.New("relay list: success is not true")
+	}
+
+	for code, pop := range config.Pops {
+		if len(pop.Relays) == 0 {
+			continue
+		}
+		var relays []Relay
+		for _, rel := range pop.Relays {
+			if !rel.IPv4.IsValid() {
+				return nil, fmt.Errorf("missing ipv4 in pop %v", code)
+			}
+			relays = append(relays, Relay{
+				IP:      rel.IPv4,
+				PortMin: rel.PortRange[0],
+				PortMax: rel.PortRange[1],
+			})
+		}
+		pops = append(pops, POP{
+			Code:   code,
+			Desc:   pop.Desc,
+			Relays: relays,
+		})
+	}
+	slices.SortFunc(pops, func(a, b POP) int {
+		return cmp.Compare(a.Code, b.Code)
+	})
+	return pops, nil
 }
 
 // Fetch downloads the relay list from url and parses it.
@@ -60,11 +105,20 @@ func Parse(r io.Reader) ([]POP, error) {
 // Pass ConfigURL in real code. Tests pass the address of a local fake server.
 // Any status other than 200 is an error.
 func Fetch(ctx context.Context, client *http.Client, url string) ([]POP, error) {
-	// TODO(andrei): ROADMAP 0.2
-	//
-	// Hints:
-	//   - http.NewRequestWithContext, then client.Do.
-	//   - Close the body with defer, but only after checking the error.
-	//   - Wrap errors with fmt.Errorf("...: %w", err) so the cause is not lost.
-	return nil, errors.New("steam.Fetch: not implemented yet (ROADMAP 0.2)")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create new request: %w", err)
+	}
+
+	response, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("send http request: %w", err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("download relay list: %s", response.Status)
+	}
+
+	return Parse(response.Body)
 }
