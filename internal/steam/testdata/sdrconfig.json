@@ -1,0 +1,51 @@
+{
+  "revision": 1797464577,
+  "pops": {
+    "waw": {
+      "desc": "Warsaw (Poland)",
+      "geo": [21, 52.22],
+      "partners": 1,
+      "tier": 1,
+      "relays": [
+        {"ipv4": "155.133.230.100", "port_range": [27015, 27140]},
+        {"ipv4": "155.133.230.101", "port_range": [27015, 27140]}
+      ]
+    },
+    "vie": {
+      "desc": "Vienna (Austria)",
+      "geo": [16.22, 48.12],
+      "partners": 1,
+      "tier": 1,
+      "relays": [
+        {"ipv4": "146.66.155.66", "port_range": [27015, 27060]},
+        {"ipv4": "146.66.155.67", "port_range": [27015, 27060]}
+      ]
+    },
+    "fsn": {
+      "desc": "Hetzner Falkenstein (Germany)",
+      "geo": [12.37, 50.48],
+      "partners": 1,
+      "tier": 1
+    },
+    "fra": {
+      "desc": "Frankfurt (Germany)",
+      "geo": [8.68, 50.12],
+      "partners": 1,
+      "tier": 0,
+      "relays": [
+        {"ipv4": "155.133.226.68", "port_range": [27015, 27140]}
+      ]
+    },
+    "dfra": {
+      "desc": "Datapacket Frankfurt (Germany)",
+      "geo": [50.11, 8.68],
+      "partners": 1,
+      "tier": 1,
+      "relays": [
+        {"ipv4": "89.222.108.161", "port_range": [27015, 27060]}
+      ]
+    }
+  },
+  "typical_pings": [["dfra", "fra", 0], ["fra", "vie", 11], ["fra", "waw", 17], ["vie", "waw", 12]],
+  "success": true
+}
