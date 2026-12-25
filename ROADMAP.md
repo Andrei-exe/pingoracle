@@ -2,7 +2,7 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 0, step 0.3.
+**Now:** Phase 0, step 0.4.
 
 ## Phase 0: Reality check (one weekend)
 
@@ -14,7 +14,7 @@ Question to answer: do Valve's relays respond to our probes?
 - [x] **0.2 Download it.** `steam.Fetch` in the same file.
   - Learn: `net/http`, `context`, wrapping errors.
   - Done when: `go test ./internal/steam` passes and `go run ./cmd/pingoracle relays` prints the real list.
-- [ ] **0.3 Compute loss and jitter.** `probe.Summarize` in `internal/probe/stats.go`.
+- [x] **0.3 Compute loss and jitter.** `probe.Summarize` in `internal/probe/stats.go`.
   - Learn: slices, `time.Duration`, table-driven tests.
   - Done when: `go test ./internal/probe -run Summarize` passes.
 - [ ] **0.4 Send the first ping.** `ICMP.Probe` in `internal/probe/icmp_windows.go`. The hardest step of this phase.

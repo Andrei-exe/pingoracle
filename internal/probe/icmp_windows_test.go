@@ -23,7 +23,10 @@ func TestProbeLoopback(t *testing.T) {
 	}
 	defer p.Close()
 
-	localhost := netip.MustParseAddr("127.0.0.1")
+	// All of 127.0.0.0/8 is this PC. We do not use 127.0.0.1, because with its bytes
+	// reversed it is 1.0.0.127: a real host that answers, so the bug could go unseen.
+	// Reversed, this one is 240.0.0.127, which is reserved and can never answer.
+	localhost := netip.MustParseAddr("127.0.0.240")
 	got, err := p.Probe(localhost, MaxTTL, time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +34,7 @@ func TestProbeLoopback(t *testing.T) {
 	if got.Status != StatusReply {
 		t.Errorf("Status = %v, want StatusReply (%v)", got.Status, StatusReply)
 	}
-	// If this shows 1.0.0.127, the byte order is reversed.
+	// If this shows 240.0.0.127, the byte order is reversed when reading the reply.
 	if got.From != localhost {
 		t.Errorf("From = %v, want %v", got.From, localhost)
 	}

@@ -18,11 +18,44 @@ type Stats struct {
 
 // Summarize computes Stats from results, which are in the order they were sent.
 func Summarize(results []Result) Stats {
-	// TODO(andrei): ROADMAP 0.3
-	//
-	// Watch out for:
-	//   - no results at all, and 100% loss: do not divide by zero
-	//   - integer division when computing LossPct
-	//   - jitter needs at least two replies
-	return Stats{}
+	var stats Stats
+	stats.Sent = len(results)
+	if stats.Sent == 0 {
+		return Stats{}
+	}
+
+	var prevRTT, pingSum, jitterSum time.Duration
+	for _, res := range results {
+		if res.Status != StatusReply {
+			continue
+		}
+
+		if stats.Received == 0 {
+			prevRTT = res.RTT
+			stats.Min = res.RTT
+			stats.Max = res.RTT
+		}
+
+		stats.Received++
+		pingSum += res.RTT
+
+		if res.RTT < stats.Min {
+			stats.Min = res.RTT
+		} else if res.RTT > stats.Max {
+			stats.Max = res.RTT
+		}
+
+		jitterSum += (res.RTT - prevRTT).Abs()
+		prevRTT = res.RTT
+	}
+
+	stats.LossPct = (float64(stats.Sent-stats.Received) / float64(stats.Sent)) * 100
+	if stats.Received > 0 {
+		stats.Avg = pingSum / time.Duration(stats.Received)
+	}
+	if stats.Received > 1 {
+		stats.Jitter = jitterSum / time.Duration(stats.Received-1)
+	}
+
+	return stats
 }

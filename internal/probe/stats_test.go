@@ -45,6 +45,21 @@ func TestSummarize(t *testing.T) {
 			[]Result{reply(10), expired},
 			Stats{Sent: 2, Received: 1, LossPct: 50, Min: 10 * ms, Avg: 10 * ms, Max: 10 * ms},
 		},
+		{
+			"the first probe is lost",
+			[]Result{timeout, reply(20), reply(30), reply(40)},
+			Stats{Sent: 4, Received: 3, LossPct: 25, Min: 20 * ms, Avg: 30 * ms, Max: 40 * ms, Jitter: 10 * ms},
+		},
+		{
+			"the first answer is from a router",
+			[]Result{expired, reply(10)},
+			Stats{Sent: 2, Received: 1, LossPct: 50, Min: 10 * ms, Avg: 10 * ms, Max: 10 * ms},
+		},
+		{
+			"only routers answered",
+			[]Result{expired, expired},
+			Stats{Sent: 2, LossPct: 100},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
