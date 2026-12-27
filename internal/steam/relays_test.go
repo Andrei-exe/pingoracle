@@ -11,6 +11,9 @@ import (
 	"testing"
 )
 
+// validBody is the smallest response that Parse accepts: one POP with one relay.
+const validBody = `{"success": true, "pops": {"vie": {"relays": [{"ipv4": "146.66.155.66", "port_range": [27015, 27060]}]}}}`
+
 func TestParse(t *testing.T) {
 	f, err := os.Open("testdata/sdrconfig.json")
 	if err != nil {
@@ -47,14 +50,21 @@ func TestParse(t *testing.T) {
 
 func TestParseRejectsBadInput(t *testing.T) {
 	// Make sure good input works first. Otherwise a stub that always fails would pass.
-	if _, err := Parse(strings.NewReader(`{"success": true, "pops": {}}`)); err != nil {
-		t.Fatalf("valid empty response: %v", err)
+	if _, err := Parse(strings.NewReader(validBody)); err != nil {
+		t.Fatalf("valid response: %v", err)
 	}
 
+	// Each JSON body has only one thing wrong, so no other check can catch it first.
 	for name, body := range map[string]string{
 		"not json":         `<html>Service Unavailable</html>`,
-		"success is false": `{"success": false}`,
-		"success missing":  `{"pops": {}}`,
+		"success is false": `{"success": false, "pops": {"vie": {"relays": [{"ipv4": "146.66.155.66", "port_range": [27015, 27060]}]}}}`,
+		"success missing":  `{"pops": {"vie": {"relays": [{"ipv4": "146.66.155.66", "port_range": [27015, 27060]}]}}}`,
+		"pops empty":       `{"success": true, "pops": {}}`,
+		"pops renamed":     `{"success": true, "locations": {"vie": {"relays": [{"ipv4": "146.66.155.66", "port_range": [27015, 27060]}]}}}`,
+		"relays renamed in every pop": `{"success": true, "pops": {
+			"vie": {"servers": [{"ipv4": "146.66.155.66", "port_range": [27015, 27060]}]},
+			"waw": {"servers": [{"ipv4": "155.133.230.98", "port_range": [27015, 27060]}]}
+		}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Parse(strings.NewReader(body)); err == nil {
@@ -118,7 +128,7 @@ func TestFetchBadStatus(t *testing.T) {
 	// The body is valid on purpose: only the status code says something is wrong.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte(`{"success": true, "pops": {}}`))
+		w.Write([]byte(validBody))
 	}))
 	defer srv.Close()
 

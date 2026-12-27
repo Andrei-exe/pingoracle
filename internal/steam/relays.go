@@ -49,8 +49,8 @@ type configJSON struct {
 // Parse decodes a GetSDRConfig response.
 //
 // It returns only POPs that have at least one relay, sorted by Code.
-// It returns an error if the JSON is invalid, if "success" is not true, or if a
-// relay has no IP.
+// It returns an error if the JSON is invalid, if "success" is not true, if a
+// relay has no IP, or if no POP has any relays.
 //
 // The response looks like this (see testdata/sdrconfig.json for a real sample):
 //
@@ -93,6 +93,9 @@ func Parse(r io.Reader) ([]POP, error) {
 			Desc:   pop.Desc,
 			Relays: relays,
 		})
+	}
+	if len(pops) == 0 {
+		return nil, errors.New("relay list: no location has relays, the format may have changed")
 	}
 	slices.SortFunc(pops, func(a, b POP) int {
 		return cmp.Compare(a.Code, b.Code)
