@@ -49,9 +49,14 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [ ] **1.5 Wi-Fi and bufferbloat.** Detect Wi-Fi or cable. Compare the ping when idle with the ping during a download.
   - Learn: queues in routers, why a download ruins the ping.
   - Done when: starting a big download during the test changes the verdict.
-- [ ] **1.6 The `check` command.** One command, about 60 seconds, one clear answer, with the numbers below it.
+- [ ] **1.6 Pick the closest relays.** Replace the fixed default `vie,waw,fra`: probe one relay in every location and keep the 3 locations with the lowest ping. `-pop` still overrides it.
+  - Do not use `geo` from the relay list. It is wrong for some locations.
+  - Send a few probes to each location, because a single one can get lost.
+  - Learn: collecting results from many goroutines, sorting by measurements.
+  - Done when: `ping` without `-pop` picks the 3 locations with the lowest measured ping, and it still works when some locations do not answer.
+- [ ] **1.7 The `check` command.** One command, about 60 seconds, one clear answer, with the numbers below it.
   - Done when: someone who is not technical understands the output without help.
-- [ ] **1.7 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)
+- [ ] **1.8 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)
   - Note: Windows may warn about unsigned programs. Explain this in the README.
   - Done when: 3 to 5 friends on different ISPs have run it and sent their results.
   - Add Dependabot for GitHub Actions (monthly) and run `govulncheck` in CI. Add `gomod` and `npm` to Dependabot only once we have such dependencies.
