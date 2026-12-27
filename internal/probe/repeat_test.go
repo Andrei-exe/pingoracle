@@ -69,9 +69,9 @@ func TestRepeat(t *testing.T) {
 		if first := p.starts[0].Sub(start); first != 0 {
 			t.Errorf("the first probe started after %v, want right away", first)
 		}
-		// 4 probes have 3 waits between them. A 4th wait means it waits after the last one.
+		// 4 probes have 3 waits between them. A 4th one is before the first or after the last.
 		if took := time.Since(start); took >= 4*Interval {
-			t.Errorf("took %v, want less than %v: is there a wait after the last probe?", took, 4*Interval)
+			t.Errorf("took %v, want less than %v: is there a wait before the first probe or after the last?", took, 4*Interval)
 		}
 	})
 }

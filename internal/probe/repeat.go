@@ -2,7 +2,6 @@ package probe
 
 import (
 	"context"
-	"errors"
 	"net/netip"
 	"time"
 )
@@ -23,6 +22,22 @@ const Interval = time.Second
 // If a probe cannot be sent, Repeat stops and returns the results so far together
 // with the error.
 func Repeat(ctx context.Context, p Prober, dst netip.Addr, count int) ([]Result, error) {
-	// TODO(andrei): ROADMAP 0.5
-	return nil, errors.New("probe: Repeat is not implemented yet (ROADMAP 0.5)")
+	var results []Result
+	for i := range count {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+			case <-time.After(Interval):
+			}
+		}
+		if ctx.Err() != nil {
+			return results, nil
+		}
+		res, err := p.Probe(dst, MaxTTL, time.Second)
+		if err != nil {
+			return results, err
+		}
+		results = append(results, res)
+	}
+	return results, nil
 }
