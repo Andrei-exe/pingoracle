@@ -70,7 +70,8 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - Local history, so a spike at 21:14 can still be explained at 23:00.
 - A light effect on the PC: measure our own CPU use and extra ping, and keep both close to zero.
 - A report to share on Discord or send to the ISP, with private details removed.
-- A small tray app or local web page. (Claude builds all of the frontend.)
+- A small desktop app with a tray icon, built with Wails v3. (Claude builds all of the frontend.)
+  - While the game runs, keep only the Go part in the tray. Create the window when the user opens it, because WebView2 uses extra memory.
 
 ## Phase 3: Which ISP is having a bad night? (direction)
 

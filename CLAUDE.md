@@ -78,6 +78,8 @@ The verdict is only worth something if it is right. These rules come before nice
 - **Traceroute shows the way there, not the way back.** The return path can differ, so say "near this hop", not "this router is broken".
 - **A private IP does not mean the user's home.** ISPs use private and 100.64.0.0/10 addresses inside their own network.
 - **"Not sure" is a valid verdict.** Every verdict has a confidence level and shows the numbers behind it.
+- **A probe that cannot be sent is data too.** During long measurements, record it and keep going: it may be the user's Wi-Fi dropping.
+- **Routes share their first hops.** Trace one relay per location, and never probe a shared hop more than once per second in total.
 
 About Valve's relay list (checked in December 2026):
 
@@ -95,6 +97,7 @@ Ask me before changing any of these.
 - **Be gentle.** At most one probe per second to each relay or hop, unless I start a short test on purpose.
 - **Privacy.** Nothing leaves the PC without a clear opt-in. The server stores ISP, city and measurements, never the user's IP. Anything shared must hide the user's public IP and local network details.
 - **No blaming an ISP on thin data.** Public pages need a minimum number of users before they name one.
+- **The GUI is a desktop app, not a page in the browser.** We use Wails v3 with Vue and Tailwind, starting in Phase 2. It calls the same `internal/` packages as the CLI.
 
 ## Keeping the docs true
 
