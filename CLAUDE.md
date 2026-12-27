@@ -99,5 +99,6 @@ Ask me before changing any of these.
 ## Keeping the docs true
 
 - Tick a ROADMAP step only when its "Done when" is met. Ask me if you cannot check it yourself.
+- Each time we finish a feature, update README.md without being asked: status, commands and sample output.
 - When we make a decision that lasts, add it here in one line. Remove lines that stop being true.
 - Keep this file short. Details of the plan belong in ROADMAP.md.

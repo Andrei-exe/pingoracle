@@ -2,7 +2,7 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 0, step 0.5.
+**Now:** Phase 1, step 1.1.
 
 ## Phase 0: Reality check (one weekend)
 
@@ -20,11 +20,11 @@ Question to answer: do Valve's relays respond to our probes?
 - [x] **0.4 Send the first ping.** `ICMP.Probe` in `internal/probe/icmp_windows.go`. The hardest step of this phase.
   - Learn: ICMP echo, byte order, calling a Windows DLL from Go.
   - Done when: `go test ./internal/probe` passes on Windows.
-- [ ] **0.5 The `ping` command.** `runPing` in `cmd/pingoracle/main.go`.
+- [x] **0.5 The `ping` command.** `runPing` in `cmd/pingoracle/main.go`.
   - Learn: flags, then goroutines and channels.
   - Done when: it prints a table for Vienna, Warsaw and Frankfurt, and the numbers roughly match `ping.exe`.
 
-**Checkpoint.** Write the result here before moving on: _not run yet_
+**Checkpoint.** Passed on 2026-12-27: all 28 relays in Vienna, Warsaw and Frankfurt answered with 0% loss (10 probes each), and `ping.exe` gave the same numbers on one relay per city. This was tested on one connection only.
 
 - Most relays answer: go to Phase 1.
 - Few or none answer: trace towards the relay and measure the last hop that does answer. Agree on this approach and update CLAUDE.md before Phase 1.
@@ -49,11 +49,18 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [ ] **1.5 Wi-Fi and bufferbloat.** Detect Wi-Fi or cable. Compare the ping when idle with the ping during a download.
   - Learn: queues in routers, why a download ruins the ping.
   - Done when: starting a big download during the test changes the verdict.
-- [ ] **1.6 The `check` command.** One command, about 60 seconds, one clear answer, with the numbers below it.
+- [ ] **1.6 Pick the closest relays.** Replace the fixed default `vie,waw,fra`: probe one relay in every location and keep the 3 locations with the lowest ping. `-pop` still overrides it.
+  - Do not use `geo` from the relay list. It is wrong for some locations.
+  - Send a few probes to each location, because a single one can get lost.
+  - Learn: collecting results from many goroutines, sorting by measurements.
+  - Done when: `ping` without `-pop` picks the 3 locations with the lowest measured ping, and it still works when some locations do not answer.
+- [ ] **1.7 The `check` command.** One command, about 60 seconds, one clear answer, with the numbers below it.
   - Done when: someone who is not technical understands the output without help.
-- [ ] **1.7 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)
+- [ ] **1.8 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)
   - Note: Windows may warn about unsigned programs. Explain this in the README.
   - Done when: 3 to 5 friends on different ISPs have run it and sent their results.
+  - Add Dependabot for GitHub Actions (monthly) and run `govulncheck` in CI. Add `gomod` and `npm` to Dependabot only once we have such dependencies.
+  - Turn on CodeQL (default setup) and private vulnerability reporting on GitHub.
 
 **Checkpoint.** Were the verdicts right for those friends? Fix that before adding features.
 
