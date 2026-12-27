@@ -54,6 +54,8 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [ ] **1.7 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)
   - Note: Windows may warn about unsigned programs. Explain this in the README.
   - Done when: 3 to 5 friends on different ISPs have run it and sent their results.
+  - Add Dependabot for GitHub Actions (monthly) and run `govulncheck` in CI. Add `gomod` and `npm` to Dependabot only once we have such dependencies.
+  - Turn on CodeQL (default setup) and private vulnerability reporting on GitHub.
 
 **Checkpoint.** Were the verdicts right for those friends? Fix that before adding features.
 
