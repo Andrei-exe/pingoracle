@@ -2,7 +2,7 @@
 
 A command-line tool, written in Go, that finds out why Counter-Strike 2 is lagging. It is being built to measure the route from your PC to Valve's relays and tell you where the problem is: your home network, your ISP, or the route beyond it.
 
-> **Work in progress.** Today it can list Valve's relays. Ping and route analysis are not finished yet. It targets Windows only for now, with Linux support planned for later.
+> **Work in progress.** Today it can list Valve's relays and ping them. Route analysis and the verdict are not built yet. It targets Windows only for now, with Linux support planned for later.
 
 ## Why PingOracle
 
@@ -17,7 +17,7 @@ On Valve's official servers, game traffic passes through a Valve relay before it
 | Step | Description | Status |
 | --- | --- | --- |
 | 1. Find the relays | Download Valve's public list of relay locations | Done |
-| 2. Ping | Measure packet loss, ping and jitter (how much the ping varies) | In progress |
+| 2. Ping | Measure packet loss, ping and jitter (how much the ping varies) | Done |
 | 3. Trace | Find the routers on the way and measure each one over time | Planned |
 | 4. Split into zones | Separate the home network, the ISP and the networks beyond it | Planned |
 | 5. Verdict | Decide where the problem starts | Planned |
@@ -59,6 +59,22 @@ vie   Vienna (Austria)                          6
 waw   Warsaw (Poland)                           6
 ```
 
+To ping the relays in some of these locations, 10 times each:
+
+```bash
+go run ./cmd/pingoracle ping -pop vie,waw
+```
+
+Shortened output:
+
+```text
+POP  IP               LOSS  MIN   MAX   AVG     JITTER
+vie  146.66.155.66    0.0%  26ms  28ms  26.7ms  600µs
+waw  155.133.230.100  0.0%  43ms  44ms  43.5ms  400µs
+```
+
+Without `-pop`, it pings Vienna, Warsaw and Frankfurt.
+
 ## Safety and privacy
 
 - **No contact with the game.** It does not read CS2's memory, inject code or capture game traffic.
@@ -68,8 +84,8 @@ waw   Warsaw (Poland)                           6
 
 ## Roadmap
 
-1. **Reality check (current).** Finish the `ping` command and confirm that Valve's relays answer probes. If they do not, measure the last router before them that does.
-2. **v0.1.** A single command that gives a verdict in about 60 seconds, including Wi-Fi checks, released as a Windows `.exe`.
+1. **Reality check (done).** Confirm that Valve's relays answer probes. They do.
+2. **v0.1 (current).** A single command that gives a verdict in about 60 seconds, including Wi-Fi checks, released as a Windows `.exe`.
 3. **Background monitoring.** Measure while you play and keep a local history, so a lag spike can be explained later.
 4. **Shared measurements.** Anonymous, opt-in data that shows which ISPs have problems, where and when.
 
@@ -83,7 +99,7 @@ go vet ./...                                       # static checks
 go build -o bin/pingoracle.exe ./cmd/pingoracle    # build the .exe
 ```
 
-Some tests are written before the code they check. `TestProbeLoopback` fails until step 2 is finished.
+Some tests are written before the code they check, so a failing test can mean a feature that is not written yet.
 
 ```text
 cmd/pingoracle/       command line: arguments and printing

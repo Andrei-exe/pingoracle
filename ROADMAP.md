@@ -2,7 +2,7 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 0, step 0.5.
+**Now:** Phase 1, step 1.1.
 
 ## Phase 0: Reality check (one weekend)
 
@@ -20,11 +20,11 @@ Question to answer: do Valve's relays respond to our probes?
 - [x] **0.4 Send the first ping.** `ICMP.Probe` in `internal/probe/icmp_windows.go`. The hardest step of this phase.
   - Learn: ICMP echo, byte order, calling a Windows DLL from Go.
   - Done when: `go test ./internal/probe` passes on Windows.
-- [ ] **0.5 The `ping` command.** `runPing` in `cmd/pingoracle/main.go`.
+- [x] **0.5 The `ping` command.** `runPing` in `cmd/pingoracle/main.go`.
   - Learn: flags, then goroutines and channels.
   - Done when: it prints a table for Vienna, Warsaw and Frankfurt, and the numbers roughly match `ping.exe`.
 
-**Checkpoint.** Write the result here before moving on: _not run yet_
+**Checkpoint.** Passed on 2026-12-27: all 28 relays in Vienna, Warsaw and Frankfurt answered with 0% loss (10 probes each), and `ping.exe` gave the same numbers on one relay per city. This was tested on one connection only.
 
 - Most relays answer: go to Phase 1.
 - Few or none answer: trace towards the relay and measure the last hop that does answer. Agree on this approach and update CLAUDE.md before Phase 1.

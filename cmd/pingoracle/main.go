@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"slices"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -31,6 +32,7 @@ type pingRow struct {
 	pop   string
 	ip    netip.Addr
 	stats probe.Stats
+	err   error
 }
 
 func main() {
@@ -103,18 +105,6 @@ func selectPOPs(pops []steam.POP, list string) ([]steam.POP, error) {
 }
 
 func runPing(ctx context.Context, args []string) error {
-	// TODO(andrei): ROADMAP 0.5
-	//
-	// Goal: a table with one row per relay: POP, IP, loss, min/avg/max, jitter.
-	//
-	// Steps:
-	//   1. Read a -pop flag with flag.NewFlagSet. Default: "vie,waw,fra".
-	//   2. fetchPOPs, then selectPOPs.
-	//   3. probe.NewICMP, with a deferred Close.
-	//   4. probe.Repeat, with 10 probes for each relay.
-	//   5. probe.Summarize, then print the table like runRelays does.
-	//
-	// Do it one relay at a time first. Once that works, use one goroutine per relay.
 	fs := flag.NewFlagSet("ping", flag.ContinueOnError)
 	list := fs.String("pop", "vie,waw,fra", "comma-separated POP codes")
 	err := fs.Parse(args)
@@ -154,13 +144,15 @@ func runPing(ctx context.Context, args []string) error {
 	}
 	defer icmp.Close()
 
+	var wg sync.WaitGroup
 	for i := range rows {
-		results, err := probe.Repeat(ctx, icmp, rows[i].ip, 2)
-		if err != nil {
-			return err
-		}
-		rows[i].stats = probe.Summarize(results)
+		wg.Go(func() {
+			results, err := probe.Repeat(ctx, icmp, rows[i].ip, probeCount)
+			rows[i].stats = probe.Summarize(results)
+			rows[i].err = err
+		})
 	}
+	wg.Wait()
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "POP\tIP\tLOSS\tMIN\tMAX\tAVG\tJITTER")
@@ -175,5 +167,13 @@ func runPing(ctx context.Context, args []string) error {
 			fmt.Fprintf(w, "%s\t%s\t%.1f%%\t%v\t%v\t%v\t%v\n", row.pop, row.ip, s.LossPct, s.Min, s.Max, s.Avg.Round(100*time.Microsecond), s.Jitter.Round(100*time.Microsecond))
 		}
 	}
-	return w.Flush()
+	if flushErr := w.Flush(); flushErr != nil {
+		return flushErr
+	}
+	for _, row := range rows {
+		if row.err != nil {
+			return row.err
+		}
+	}
+	return nil
 }
