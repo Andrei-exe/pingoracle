@@ -68,6 +68,14 @@ func runRelays(ctx context.Context) error {
 	return w.Flush()
 }
 
+// selectPOPs returns the POPs named in list, which looks like "vie,waw,fra". It
+// keeps the order of the list. A repeated code counts once, and spaces around a
+// code are fine. A code that is not in pops is an error.
+func selectPOPs(pops []steam.POP, list string) ([]steam.POP, error) {
+	// TODO(andrei): ROADMAP 0.5
+	return nil, errors.New("selectPOPs: not implemented yet (ROADMAP 0.5)")
+}
+
 func runPing(ctx context.Context, args []string) error {
 	// TODO(andrei): ROADMAP 0.5
 	//
@@ -75,9 +83,9 @@ func runPing(ctx context.Context, args []string) error {
 	//
 	// Steps:
 	//   1. Read a -pop flag with flag.NewFlagSet. Default: "vie,waw,fra".
-	//   2. fetchPOPs, then keep only the POPs that were asked for.
+	//   2. fetchPOPs, then selectPOPs.
 	//   3. probe.NewICMP, with a deferred Close.
-	//   4. Send 10 probes to each relay, one per second. Stop early if ctx is done.
+	//   4. probe.Repeat, with 10 probes for each relay.
 	//   5. probe.Summarize, then print the table like runRelays does.
 	//
 	// Do it one relay at a time first. Once that works, use one goroutine per relay.
