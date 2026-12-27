@@ -1,7 +1,9 @@
 package probe
 
 import (
+	"errors"
 	"net/netip"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -41,5 +43,54 @@ func TestProbeLoopback(t *testing.T) {
 
 	if _, err := p.Probe(netip.IPv6Loopback(), MaxTTL, time.Second); err == nil {
 		t.Error("got no error for an IPv6 address, want one")
+	}
+}
+
+// 192.0.2.0/24 is reserved for documentation, so nothing on the internet answers
+// from it. The tests below need a network and skip themselves without one.
+var nobody = netip.MustParseAddr("192.0.2.1")
+
+func TestProbeTimeout(t *testing.T) {
+	p, err := NewICMP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+
+	got, err := p.Probe(nobody, MaxTTL, 500*time.Millisecond)
+	if errors.Is(err, syscall.Errno(ipReqTimedOut)) {
+		t.Fatalf("a timeout must be a Result, not an error: %v", err)
+	}
+	if err != nil {
+		t.Skipf("no network: %v", err)
+	}
+	if got.Status == StatusError {
+		t.Skipf("%v rejected the probe instead of dropping it", got.From)
+	}
+	if want := (Result{Status: StatusTimeout}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestProbeTTLExpired(t *testing.T) {
+	p, err := NewICMP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+
+	// With TTL 1 the packet dies at the first router, which is usually the home router.
+	got, err := p.Probe(nobody, 1, time.Second)
+	if err != nil {
+		t.Skipf("no network: %v", err)
+	}
+	if got.Status == StatusTimeout {
+		t.Skip("the first router does not answer expired probes")
+	}
+	if got.Status != StatusTTLExpired {
+		t.Errorf("Status = %v, want StatusTTLExpired (%v)", got.Status, StatusTTLExpired)
+	}
+	if !got.From.IsValid() || got.From == nobody {
+		t.Errorf("From = %v, want the address of the first router", got.From)
 	}
 }

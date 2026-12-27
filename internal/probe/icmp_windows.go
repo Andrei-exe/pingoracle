@@ -1,10 +1,13 @@
 package probe
 
 import (
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"net/netip"
 	"syscall"
 	"time"
+	"unsafe"
 )
 
 // Windows sends ICMP for us through iphlpapi.dll, the same way ping.exe does.
@@ -24,6 +27,8 @@ const (
 	ipReqTimedOut       = 11010
 	ipTTLExpiredTransit = 11013
 )
+
+const payloadSize = 32
 
 // ipOptionInformation mirrors IP_OPTION_INFORMATION on 64-bit Windows.
 type ipOptionInformation struct {
@@ -72,25 +77,53 @@ func (p *ICMP) Close() error {
 
 // Probe implements Prober. It blocks until an answer arrives or the timeout passes.
 func (p *ICMP) Probe(dst netip.Addr, ttl uint8, timeout time.Duration) (Result, error) {
-	// TODO(andrei): ROADMAP 0.4
-	//
 	// You are calling this C function:
 	//
 	//	DWORD IcmpSendEcho(HANDLE handle, IPAddr dst, void *data, WORD dataSize,
 	//	                   IP_OPTION_INFORMATION *opts, void *reply, DWORD replySize,
 	//	                   DWORD timeoutMs);
 	//
-	// Steps:
-	//   1. Reject anything that is not IPv4.
-	//   2. Turn dst into a uint32 whose bytes in memory are in network order.
-	//      Think about what that means on a little-endian CPU (encoding/binary helps).
-	//   3. Set the TTL in an ipOptionInformation.
-	//   4. Allocate the reply buffer. It must fit one icmpEchoReply, plus your data,
-	//      plus 8 bytes for an ICMP error.
-	//   5. Call procIcmpSendEcho. Convert pointers with uintptr(unsafe.Pointer(x))
-	//      inside the call itself, or the garbage collector may lose track of them.
-	//   6. A return value of 0 means no reply. The error is then a syscall.Errno,
-	//      and ipReqTimedOut is a normal timeout, not a failure.
-	//   7. Otherwise read the icmpEchoReply from the buffer and map its Status.
-	return Result{}, errors.New("probe.ICMP.Probe: not implemented yet (ROADMAP 0.4)")
+	if !dst.Is4() {
+		return Result{}, fmt.Errorf("address %v is not ipv4", dst)
+	}
+	ip := dst.As4()
+	addr := binary.NativeEndian.Uint32(ip[:])
+
+	options := ipOptionInformation{TTL: ttl}
+	payload := make([]byte, payloadSize)
+
+	replySize := unsafe.Sizeof(icmpEchoReply{}) + payloadSize + 8 // 8 = error buffer
+	replyBuffer := make([]byte, replySize)
+
+	n, _, err := procIcmpSendEcho.Call(uintptr(p.handle), uintptr(addr), uintptr(unsafe.Pointer(&payload[0])),
+		payloadSize, uintptr(unsafe.Pointer(&options)), uintptr(unsafe.Pointer(&replyBuffer[0])),
+		replySize, uintptr(timeout.Milliseconds()))
+	if n == 0 {
+		if errors.Is(err, syscall.Errno(ipReqTimedOut)) {
+			return Result{Status: StatusTimeout}, nil
+		}
+		return Result{}, fmt.Errorf("send icmp echo to %v: %w", dst, err)
+	}
+	reply := (*icmpEchoReply)(unsafe.Pointer(&replyBuffer[0]))
+
+	var status Status
+	switch reply.Status {
+	case ipSuccess:
+		status = StatusReply
+	case ipTTLExpiredTransit:
+		status = StatusTTLExpired
+	default:
+		status = StatusError
+	}
+
+	var fromIP [4]byte
+	binary.NativeEndian.PutUint32(fromIP[:], reply.Address)
+	from := netip.AddrFrom4(fromIP)
+	rtt := time.Duration(reply.RoundTripTime) * time.Millisecond
+
+	return Result{
+		Status: status,
+		From:   from,
+		RTT:    rtt,
+	}, nil
 }
