@@ -2,10 +2,12 @@
 
 A Windows tool, written in Go, that tells a gamer *why* they are lagging. It probes the route to Valve's CS2 relays and gives a verdict in plain words: your Wi-Fi, your ISP, or the route beyond it.
 
-Per-hop traceroute tools already exist (LnLMTR on Steam does it for free). Two things make this one worth building:
+Similar tools exist: LnLMTR (per-hop stats) and Netcheck (CS2 pre-queue check that names the bad hop). What makes PingOracle different:
 
 1. A verdict a non-technical player understands, instead of a table of hops.
-2. Later: shared measurements that show which ISP has problems, where, and when.
+2. It catches lag while you play, and explains it afterwards.
+3. It checks Wi-Fi and bufferbloat, and can say "not sure".
+4. Later: shared measurements that show which ISP has problems, where, and when.
 
 The plan and our current step (read it before suggesting what to do next):
 
