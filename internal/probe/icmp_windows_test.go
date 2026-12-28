@@ -46,6 +46,24 @@ func TestProbeLoopback(t *testing.T) {
 	}
 }
 
+func TestTraceLoopback(t *testing.T) {
+	p, err := NewICMP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+
+	localhost := netip.MustParseAddr("127.0.0.240")
+	got, err := Trace(t.Context(), p, localhost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// There is no router between this PC and itself, so TTL 1 already arrives.
+	if len(got) != 1 || got[0].TTL != 1 || got[0].Result.Status != StatusReply || got[0].Result.From != localhost {
+		t.Errorf("got %+v, want one hop with TTL 1 and a reply from %v", got, localhost)
+	}
+}
+
 // 192.0.2.0/24 is reserved for documentation, so nothing on the internet answers
 // from it. The tests below need a network and skip themselves without one.
 var nobody = netip.MustParseAddr("192.0.2.1")

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"net/netip"
 	"os"
@@ -25,6 +26,7 @@ const usage = `Usage: pingoracle <command>
 Commands:
   relays   list the Valve relay locations used by CS2
   ping     ping the relay locations closest to you
+  trace    show every hop on the way to a relay
 `
 const probeCount = 10
 
@@ -56,6 +58,8 @@ func run(ctx context.Context, args []string) error {
 		return runRelays(ctx)
 	case "ping":
 		return runPing(ctx, args[1:])
+	case "trace":
+		return runTrace(ctx, args[1:])
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 		return nil
@@ -176,4 +180,82 @@ func runPing(ctx context.Context, args []string) error {
 		}
 	}
 	return nil
+}
+
+func runTrace(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("trace", flag.ContinueOnError)
+	selectedPop := fs.String("pop", "vie", "single POP code")
+	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q (use -pop vie)", fs.Arg(0))
+	}
+
+	pops, err := fetchPOPs(ctx)
+	if err != nil {
+		return err
+	}
+
+	desiredPop, err := selectPOPs(pops, *selectedPop)
+	if err != nil {
+		return err
+	}
+	if len(desiredPop) > 1 {
+		return errors.New("trace command only accepts one location")
+	}
+
+	relay := desiredPop[0].Relays[0]
+	icmp, err := probe.NewICMP()
+	if err != nil {
+		return err
+	}
+	defer icmp.Close()
+
+	fmt.Printf("Tracing the route to %s (%s)\n", relay.IP, desiredPop[0].Desc)
+	hops, traceErr := probe.Trace(ctx, icmp, relay.IP)
+	printErr := printHops(os.Stdout, hops)
+	if printErr != nil {
+		return printErr
+	}
+	if traceErr != nil {
+		return traceErr
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	if hops[len(hops)-1].Result.Status != probe.StatusReply {
+		fmt.Println("relay didn't answer")
+	}
+
+	return nil
+}
+
+// printHops writes a table with the columns HOP, IP and PING.
+//
+// A silent hop shows "*" as its IP and as its ping. A ping of zero shows "<1ms",
+// because Windows only counts whole milliseconds. A hop that answered with an error
+// shows its IP, and "error" as its ping.
+func printHops(out io.Writer, hops []probe.Hop) error {
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "HOP\tIP\tPING")
+	for _, hop := range hops {
+		ip := hop.Result.From.String()
+		ping := hop.Result.RTT.String()
+		switch {
+		case hop.Result.Status == probe.StatusTimeout:
+			ip = "*"
+			ping = "*"
+		case hop.Result.Status == probe.StatusError:
+			ping = "error"
+		case hop.Result.RTT == 0:
+			ping = "<1ms"
+		}
+		fmt.Fprintf(w, "%d\t%s\t%s\n", hop.TTL, ip, ping)
+	}
+	return w.Flush()
 }
