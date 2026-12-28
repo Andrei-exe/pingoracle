@@ -2,7 +2,7 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 1, step 1.1.
+**Now:** Phase 1, step 1.2.
 
 ## Phase 0: Reality check (one weekend)
 
@@ -33,7 +33,7 @@ Question to answer: do Valve's relays respond to our probes?
 
 Goal: a friend runs one command and learns whose fault the lag is.
 
-- [ ] **1.1 Trace the route.** Send probes with TTL 1, 2, 3... until the relay answers.
+- [x] **1.1 Trace the route.** Send probes with TTL 1, 2, 3... until the relay answers.
   - Learn: TTL, how traceroute works, why some hops stay silent.
   - Done when: the hops roughly match `tracert`.
 - [ ] **1.2 Watch every hop over time.** Probe all hops once per second and keep statistics for each.

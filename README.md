@@ -2,7 +2,7 @@
 
 A command-line tool, written in Go, that finds out why Counter-Strike 2 is lagging. It is being built to measure the route from your PC to Valve's relays and tell you where the problem is: your home network, your ISP, or the route beyond it.
 
-> **Work in progress.** Today it can list Valve's relays and ping them. Route analysis and the verdict are not built yet. It targets Windows only for now, with Linux support planned for later.
+> **Work in progress.** Today it can list Valve's relays, ping them and show the route to one of them. Measuring that route over time and the verdict are not built yet. It targets Windows only for now, with Linux support planned for later.
 
 ## Why PingOracle
 
@@ -18,9 +18,10 @@ On Valve's official servers, game traffic passes through a Valve relay before it
 | --- | --- | --- |
 | 1. Find the relays | Download Valve's public list of relay locations | Done |
 | 2. Ping | Measure packet loss, ping and jitter (how much the ping varies) | Done |
-| 3. Trace | Find the routers on the way and measure each one over time | Planned |
-| 4. Split into zones | Separate the home network, the ISP and the networks beyond it | Planned |
-| 5. Verdict | Decide where the problem starts | Planned |
+| 3. Trace | Find the routers on the way to a relay | Done |
+| 4. Watch | Measure each of those routers once per second | Next |
+| 5. Split into zones | Separate the home network, the ISP and the networks beyond it | Planned |
+| 6. Verdict | Decide where the problem starts | Planned |
 
 The verdict will be one of these:
 
@@ -74,6 +75,28 @@ waw  155.133.230.100  0.0%  43ms  44ms  43.5ms  400µs
 ```
 
 Without `-pop`, it pings Vienna, Warsaw and Frankfurt.
+
+To see the route to a relay in one location:
+
+```bash
+go run ./cmd/pingoracle trace -pop vie
+```
+
+Sample output, with the addresses of the routers replaced:
+
+```text
+Tracing the route to 146.66.155.66 (Vienna (Austria))
+HOP  IP             PING
+1    192.168.1.1    <1ms
+2    10.0.0.1       2ms
+3    198.51.100.7   16ms
+4    *              *
+5    146.66.155.66  27ms
+```
+
+A `*` means that the router did not answer in three tries. That is common and is not a problem by itself: here the relay behind it still answers. Each silent router adds a few seconds to the trace.
+
+Without `-pop`, it traces the route to Vienna.
 
 ## Safety and privacy
 
