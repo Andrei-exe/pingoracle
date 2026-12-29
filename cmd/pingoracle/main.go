@@ -152,7 +152,7 @@ func runPing(ctx context.Context, args []string) error {
 	for i := range rows {
 		wg.Go(func() {
 			results, err := probe.Repeat(ctx, icmp, rows[i].ip, probeCount)
-			rows[i].stats = probe.Summarize(results)
+			rows[i].stats = probe.Summarize(results, probe.StatusReply)
 			rows[i].err = err
 		})
 	}

@@ -5,10 +5,10 @@ import "time"
 // Stats summarizes many probes sent to the same target.
 type Stats struct {
 	Sent     int
-	Received int     // only StatusReply counts
+	Received int     // only the status passed to Summarize counts
 	LossPct  float64 // 0 to 100
 
-	// These cover received replies only. They are zero when nothing came back.
+	// These cover received answers only. They are zero when nothing came back.
 	Min, Avg, Max time.Duration
 
 	// Jitter is the average absolute difference between each reply and the reply
@@ -17,7 +17,11 @@ type Stats struct {
 }
 
 // Summarize computes Stats from results, which are in the order they were sent.
-func Summarize(results []Result) Stats {
+//
+// want is the status of a good answer. For a destination it is StatusReply. For a
+// router on the way it is StatusTTLExpired, because a router never sends a reply: it
+// only says that the packet ran out of TTL. Any other status counts as lost.
+func Summarize(results []Result, want Status) Stats {
 	var stats Stats
 	stats.Sent = len(results)
 	if stats.Sent == 0 {
@@ -26,7 +30,7 @@ func Summarize(results []Result) Stats {
 
 	var prevRTT, pingSum, jitterSum time.Duration
 	for _, res := range results {
-		if res.Status != StatusReply {
+		if res.Status != want {
 			continue
 		}
 

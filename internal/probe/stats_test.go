@@ -63,7 +63,51 @@ func TestSummarize(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Summarize(tt.in); got != tt.want {
+			if got := Summarize(tt.in, StatusReply); got != tt.want {
+				t.Errorf("\n got %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+// A router on the way answers with StatusTTLExpired. Without this, every middle hop
+// would show 100% loss.
+func TestSummarizeRouter(t *testing.T) {
+	timeout := Result{Status: StatusTimeout}
+	ms := time.Millisecond
+
+	tests := []struct {
+		name string
+		in   []Result
+		want Stats
+	}{
+		{"no probes", nil, Stats{}},
+		{
+			"every probe answered",
+			[]Result{router(1, 10), router(1, 20), router(1, 15)},
+			Stats{Sent: 3, Received: 3, Min: 10 * ms, Avg: 15 * ms, Max: 20 * ms, Jitter: 7500 * time.Microsecond},
+		},
+		{
+			"one lost: jitter skips over the gap",
+			[]Result{router(1, 10), timeout, router(1, 20), router(1, 30)},
+			Stats{Sent: 4, Received: 3, LossPct: 25, Min: 10 * ms, Avg: 20 * ms, Max: 30 * ms, Jitter: 10 * ms},
+		},
+		{
+			"a silent router",
+			[]Result{timeout, timeout},
+			Stats{Sent: 2, LossPct: 100},
+		},
+		{
+			// The route got shorter, so the destination answered in the router's place.
+			// Its ping must not end up in the router's numbers.
+			"a reply from the destination is not an answer from the router",
+			[]Result{reply(90), router(1, 10), router(1, 20), reply(90)},
+			Stats{Sent: 4, Received: 2, LossPct: 50, Min: 10 * ms, Avg: 15 * ms, Max: 20 * ms, Jitter: 10 * ms},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Summarize(tt.in, StatusTTLExpired); got != tt.want {
 				t.Errorf("\n got %+v\nwant %+v", got, tt.want)
 			}
 		})
