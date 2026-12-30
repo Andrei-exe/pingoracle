@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"flag"
+	"io"
 	"net/netip"
 	"slices"
 	"strings"
@@ -134,6 +137,70 @@ func TestSelectPOPsErrors(t *testing.T) {
 	t.Run("empty list", func(t *testing.T) {
 		if _, err := selectPOPs(pops, ""); err == nil {
 			t.Error("got no error, want one")
+		}
+	})
+}
+
+func TestSelectPOP(t *testing.T) {
+	pops := []steam.POP{{Code: "fra"}, {Code: "vie"}, {Code: "waw"}}
+
+	for _, code := range []string{"vie", " vie ", "vie,vie"} {
+		got, err := selectPOP(pops, code)
+		if err != nil {
+			t.Errorf("selectPOP(%q): %v", code, err)
+		} else if got.Code != "vie" {
+			t.Errorf("selectPOP(%q) = %q, want vie", code, got.Code)
+		}
+	}
+
+	// want is what the user must see in the message to understand the mistake.
+	for _, tt := range []struct{ code, want string }{
+		{"vie,waw", "vie,waw"},
+		{"xyz", "xyz"},
+		{"", "unknown"},
+	} {
+		_, err := selectPOP(pops, tt.code)
+		if err == nil {
+			t.Errorf("selectPOP(%q): got no error, want one", tt.code)
+		} else if !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("selectPOP(%q): err = %q, want it to mention %q", tt.code, err, tt.want)
+		}
+	}
+}
+
+func TestParseFlags(t *testing.T) {
+	// parse returns the value of -pop after parseFlags.
+	parse := func(args ...string) (string, error) {
+		fs := flag.NewFlagSet("test", flag.ContinueOnError)
+		fs.SetOutput(io.Discard) // the usage text is noise here
+		pop := fs.String("pop", "vie", "")
+		err := parseFlags(fs, args)
+		return *pop, err
+	}
+
+	t.Run("a flag", func(t *testing.T) {
+		if got, err := parse("-pop", "waw"); err != nil || got != "waw" {
+			t.Errorf("got %q and err %v, want waw and no error", got, err)
+		}
+	})
+	t.Run("no flags", func(t *testing.T) {
+		if got, err := parse(); err != nil || got != "vie" {
+			t.Errorf("got %q and err %v, want the default vie and no error", got, err)
+		}
+	})
+	t.Run("help", func(t *testing.T) {
+		if _, err := parse("-h"); !errors.Is(err, flag.ErrHelp) {
+			t.Errorf("err = %v, want flag.ErrHelp: with nil, the command would start measuring", err)
+		}
+	})
+	t.Run("unknown flag", func(t *testing.T) {
+		if _, err := parse("-nope"); err == nil || !strings.Contains(err.Error(), "nope") {
+			t.Errorf("err = %v, want one that names the flag", err)
+		}
+	})
+	t.Run("something left over", func(t *testing.T) {
+		if _, err := parse("-pop", "vie,", "waw"); err == nil || !strings.Contains(err.Error(), "waw") {
+			t.Errorf("err = %v, want one that names the extra argument waw", err)
 		}
 	})
 }
