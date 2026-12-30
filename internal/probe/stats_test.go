@@ -113,3 +113,62 @@ func TestSummarizeRouter(t *testing.T) {
 		})
 	}
 }
+
+// A probe that never left this PC is not loss on the route. If it counted as loss, a
+// Wi-Fi drop would make every router on the way look bad.
+func TestSummarizeNotSent(t *testing.T) {
+	timeout := Result{Status: StatusTimeout}
+	notSent := Result{Status: StatusNotSent}
+	ms := time.Millisecond
+
+	tests := []struct {
+		name   string
+		in     []Result
+		status Status
+		want   Stats
+	}{
+		{
+			"not sent is not lost",
+			[]Result{reply(10), notSent, reply(20), reply(30)},
+			StatusReply,
+			Stats{Sent: 3, NotSent: 1, Received: 3, Min: 10 * ms, Avg: 20 * ms, Max: 30 * ms, Jitter: 10 * ms},
+		},
+		{
+			"not sent and lost are counted apart",
+			[]Result{reply(10), notSent, timeout, reply(20), reply(30)},
+			StatusReply,
+			Stats{Sent: 4, NotSent: 1, Received: 3, LossPct: 25, Min: 10 * ms, Avg: 20 * ms, Max: 30 * ms, Jitter: 10 * ms},
+		},
+		{
+			"the first probe is not sent",
+			[]Result{notSent, reply(20), reply(30)},
+			StatusReply,
+			Stats{Sent: 2, NotSent: 1, Received: 2, Min: 20 * ms, Avg: 25 * ms, Max: 30 * ms, Jitter: 10 * ms},
+		},
+		{
+			"the only sent probe is lost",
+			[]Result{notSent, timeout},
+			StatusReply,
+			Stats{Sent: 1, NotSent: 1, LossPct: 100},
+		},
+		{
+			"nothing could be sent",
+			[]Result{notSent, notSent},
+			StatusReply,
+			Stats{NotSent: 2},
+		},
+		{
+			"the same rule for a router",
+			[]Result{router(1, 10), notSent, router(1, 20)},
+			StatusTTLExpired,
+			Stats{Sent: 2, NotSent: 1, Received: 2, Min: 10 * ms, Avg: 15 * ms, Max: 20 * ms, Jitter: 10 * ms},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Summarize(tt.in, tt.status); got != tt.want {
+				t.Errorf("\n got %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
