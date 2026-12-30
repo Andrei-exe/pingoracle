@@ -2,7 +2,7 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 1, step 1.2.
+**Now:** Phase 1, step 1.3.
 
 ## Phase 0: Reality check (one weekend)
 
@@ -36,7 +36,7 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [x] **1.1 Trace the route.** Send probes with TTL 1, 2, 3... until the relay answers.
   - Learn: TTL, how traceroute works, why some hops stay silent.
   - Done when: the hops roughly match `tracert`.
-- [ ] **1.2 Watch every hop over time.** Probe all hops once per second and keep statistics for each.
+- [x] **1.2 Watch every hop over time.** Probe all hops once per second and keep statistics for each.
   - Learn: worker goroutines, `sync`, clean shutdown with `context`.
   - Done when: it runs for 10 minutes, stops cleanly on Ctrl+C, and `go test -race ./...` is clean. (On Windows, `-race` needs a C compiler such as MinGW-w64.)
 - [ ] **1.3 Split the route into zones.** Home (up to the router), ISP, beyond the ISP, Valve.
