@@ -4,11 +4,12 @@ import "time"
 
 // Stats summarizes many probes sent to the same target.
 type Stats struct {
-	Sent     int
-	Received int     // only StatusReply counts
-	LossPct  float64 // 0 to 100
+	Sent     int     // probes that left this PC
+	NotSent  int     // probes that could not be sent; they are not in Sent or LossPct
+	Received int     // only the status passed to Summarize counts
+	LossPct  float64 // 0 to 100; zero when nothing was sent
 
-	// These cover received replies only. They are zero when nothing came back.
+	// These cover received answers only. They are zero when nothing came back.
 	Min, Avg, Max time.Duration
 
 	// Jitter is the average absolute difference between each reply and the reply
@@ -17,16 +18,22 @@ type Stats struct {
 }
 
 // Summarize computes Stats from results, which are in the order they were sent.
-func Summarize(results []Result) Stats {
+//
+// want is the status of a good answer. For a destination it is StatusReply. For a
+// router on the way it is StatusTTLExpired, because a router never sends a reply: it
+// only says that the packet ran out of TTL. Any other status counts as lost, except
+// StatusNotSent: a probe that never left this PC says nothing about the route.
+func Summarize(results []Result, want Status) Stats {
 	var stats Stats
-	stats.Sent = len(results)
-	if stats.Sent == 0 {
-		return Stats{}
-	}
-
 	var prevRTT, pingSum, jitterSum time.Duration
 	for _, res := range results {
-		if res.Status != StatusReply {
+		if res.Status == StatusNotSent {
+			stats.NotSent++
+			continue
+		}
+		stats.Sent++
+
+		if res.Status != want {
 			continue
 		}
 
@@ -49,6 +56,10 @@ func Summarize(results []Result) Stats {
 		prevRTT = res.RTT
 	}
 
+	if stats.Sent == 0 {
+		return stats
+	}
+
 	stats.LossPct = (float64(stats.Sent-stats.Received) / float64(stats.Sent)) * 100
 	if stats.Received > 0 {
 		stats.Avg = pingSum / time.Duration(stats.Received)
@@ -57,5 +68,20 @@ func Summarize(results []Result) Stats {
 		stats.Jitter = jitterSum / time.Duration(stats.Received-1)
 	}
 
+	return stats
+}
+
+// SummarizeHops computes the Stats of every hop from the results of Watch. The last hop
+// must be the destination, so its good answer is StatusReply. All the others are routers
+// on the way, so theirs is StatusTTLExpired.
+func SummarizeHops(results [][]Result) []Stats {
+	stats := make([]Stats, len(results))
+	for i, result := range results {
+		if i == len(results)-1 {
+			stats[i] = Summarize(result, StatusReply)
+		} else {
+			stats[i] = Summarize(result, StatusTTLExpired)
+		}
+	}
 	return stats
 }

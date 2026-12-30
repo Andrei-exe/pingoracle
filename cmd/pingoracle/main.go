@@ -27,6 +27,7 @@ Commands:
   relays   list the Valve relay locations used by CS2
   ping     ping the relay locations closest to you
   trace    show every hop on the way to a relay
+  watch    measure every hop on the way to a relay until you press Ctrl+C
 `
 const probeCount = 10
 
@@ -37,12 +38,20 @@ type pingRow struct {
 	err   error
 }
 
+func durationOrLessThanMS(duration time.Duration) string {
+	if duration < time.Millisecond {
+		return "<1ms"
+	}
+	return duration.Round(100 * time.Microsecond).String()
+}
+
 func main() {
 	// Ctrl+C cancels ctx, so long-running commands can stop cleanly.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	if err := run(ctx, os.Args[1:]); err != nil {
+	// ErrHelp only means that the user asked for help with -h.
+	if err := run(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "pingoracle:", err)
 		os.Exit(1)
 	}
@@ -60,12 +69,30 @@ func run(ctx context.Context, args []string) error {
 		return runPing(ctx, args[1:])
 	case "trace":
 		return runTrace(ctx, args[1:])
+	case "watch":
+		return runWatch(ctx, args[1:])
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 		return nil
 	default:
 		return fmt.Errorf("unknown command %q\n\n%s", args[0], usage)
 	}
+}
+
+// parseFlags parses args and refuses anything left over after the flags. Otherwise a
+// typo like "-pop vie, waw" would silently ignore waw.
+//
+// For -h it returns flag.ErrHelp, like fs.Parse does, so that the command stops too.
+// main knows that this is not a failure.
+func parseFlags(fs *flag.FlagSet, args []string) error {
+	err := fs.Parse(args)
+	if err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q (use -pop and write POP codes without spaces)", fs.Arg(0))
+	}
+	return nil
 }
 
 func fetchPOPs(ctx context.Context) ([]steam.POP, error) {
@@ -108,18 +135,25 @@ func selectPOPs(pops []steam.POP, list string) ([]steam.POP, error) {
 	return desiredPOPs, nil
 }
 
+// selectPOP returns the one POP named by code. It follows the same rules as selectPOPs,
+// but more than one location is an error.
+func selectPOP(pops []steam.POP, code string) (steam.POP, error) {
+	desiredPOPs, err := selectPOPs(pops, code)
+	if err != nil {
+		return steam.POP{}, err
+	}
+	if len(desiredPOPs) > 1 {
+		return steam.POP{}, fmt.Errorf("only one location is accepted, got %q", code)
+	}
+	return desiredPOPs[0], nil
+}
+
 func runPing(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("ping", flag.ContinueOnError)
 	list := fs.String("pop", "vie,waw,fra", "comma-separated POP codes")
-	err := fs.Parse(args)
-	if errors.Is(err, flag.ErrHelp) {
-		return nil
-	}
+	err := parseFlags(fs, args)
 	if err != nil {
 		return err
-	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q (write POP codes without spaces: vie,waw)", fs.Arg(0))
 	}
 
 	pops, err := fetchPOPs(ctx)
@@ -152,7 +186,7 @@ func runPing(ctx context.Context, args []string) error {
 	for i := range rows {
 		wg.Go(func() {
 			results, err := probe.Repeat(ctx, icmp, rows[i].ip, probeCount)
-			rows[i].stats = probe.Summarize(results)
+			rows[i].stats = probe.Summarize(results, probe.StatusReply)
 			rows[i].err = err
 		})
 	}
@@ -185,15 +219,9 @@ func runPing(ctx context.Context, args []string) error {
 func runTrace(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("trace", flag.ContinueOnError)
 	selectedPop := fs.String("pop", "vie", "single POP code")
-	err := fs.Parse(args)
-	if errors.Is(err, flag.ErrHelp) {
-		return nil
-	}
+	err := parseFlags(fs, args)
 	if err != nil {
 		return err
-	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q (use -pop vie)", fs.Arg(0))
 	}
 
 	pops, err := fetchPOPs(ctx)
@@ -201,22 +229,19 @@ func runTrace(ctx context.Context, args []string) error {
 		return err
 	}
 
-	desiredPop, err := selectPOPs(pops, *selectedPop)
+	desiredPop, err := selectPOP(pops, *selectedPop)
 	if err != nil {
 		return err
 	}
-	if len(desiredPop) > 1 {
-		return errors.New("trace command only accepts one location")
-	}
 
-	relay := desiredPop[0].Relays[0]
+	relay := desiredPop.Relays[0]
 	icmp, err := probe.NewICMP()
 	if err != nil {
 		return err
 	}
 	defer icmp.Close()
 
-	fmt.Printf("Tracing the route to %s (%s)\n", relay.IP, desiredPop[0].Desc)
+	fmt.Printf("Tracing the route to %s (%s)\n", relay.IP, desiredPop.Desc)
 	hops, traceErr := probe.Trace(ctx, icmp, relay.IP)
 	printErr := printHops(os.Stdout, hops)
 	if printErr != nil {
@@ -256,6 +281,100 @@ func printHops(out io.Writer, hops []probe.Hop) error {
 			ping = "<1ms"
 		}
 		fmt.Fprintf(w, "%d\t%s\t%s\n", hop.TTL, ip, ping)
+	}
+	return w.Flush()
+}
+
+func runWatch(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("watch", flag.ContinueOnError)
+	selectedPop := fs.String("pop", "vie", "single POP code")
+	duration := fs.Duration("for", 0, "how long to run watch for, like 30s or 10m (default: until ctrl+c)")
+	err := parseFlags(fs, args)
+	if err != nil {
+		return err
+	}
+	if *duration < 0 {
+		return fmt.Errorf("-for must be positive, got %v", *duration)
+	}
+
+	pops, err := fetchPOPs(ctx)
+	if err != nil {
+		return err
+	}
+
+	desiredPop, err := selectPOP(pops, *selectedPop)
+	if err != nil {
+		return err
+	}
+
+	relay := desiredPop.Relays[0]
+	icmp, err := probe.NewICMP()
+	if err != nil {
+		return err
+	}
+	defer icmp.Close()
+
+	fmt.Printf("Tracing the route to %s (%s)\n", relay.IP, desiredPop.Desc)
+	hops, traceErr := probe.Trace(ctx, icmp, relay.IP)
+	if traceErr != nil {
+		return traceErr
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	if hops[len(hops)-1].Result.Status != probe.StatusReply {
+		return errors.New("relay did not answer")
+	}
+
+	if *duration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *duration)
+		defer cancel()
+		fmt.Printf("Measurements for %s relay started, stop with Ctrl+C (will run for %v)\n", desiredPop.Desc, *duration)
+	} else {
+		fmt.Printf("Measurements for %s relay started, stop with Ctrl+C\n", desiredPop.Desc)
+	}
+	results := probe.Watch(ctx, icmp, relay.IP, len(hops))
+	stats := probe.SummarizeHops(results)
+	printErr := printStats(os.Stdout, hops, stats)
+	if printErr != nil {
+		return printErr
+	}
+	fmt.Println("Loss at a middle hop matters only if every hop after it has loss too")
+
+	return nil
+}
+
+// printStats writes a table with one row for each hop. hops[i] and stats[i] belong to the
+// same hop. The columns are HOP, IP, SENT, UNSENT, LOSS, MIN, MAX, AVG and JITTER.
+//
+// A hop that was silent during the trace shows "*" as its IP. LOSS is "-" when nothing was
+// sent, because 0% would look like a good result. MIN, MAX, AVG and JITTER are "-" when
+// nothing came back. A MIN, MAX or AVG under a millisecond shows "<1ms". AVG and JITTER
+// are rounded to 0.1ms, like in the ping command.
+func printStats(out io.Writer, hops []probe.Hop, stats []probe.Stats) error {
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "HOP\tIP\tSENT\tUNSENT\tLOSS\tMIN\tMAX\tAVG\tJITTER")
+	for i := range stats {
+		ip := hops[i].Result.From.String()
+		minPing := durationOrLessThanMS(stats[i].Min)
+		maxPing := durationOrLessThanMS(stats[i].Max)
+		avgPing := durationOrLessThanMS(stats[i].Avg)
+		jitter := stats[i].Jitter.Round(100 * time.Microsecond).String()
+		if stats[i].Received == 0 {
+			minPing = "-"
+			maxPing = "-"
+			avgPing = "-"
+			jitter = "-"
+		}
+		if hops[i].Result.Status == probe.StatusTimeout {
+			ip = "*"
+		}
+		if stats[i].Sent == 0 {
+			fmt.Fprintf(w, "%d\t%s\t%d\t%d\t-\t%s\t%s\t%s\t%s\n", hops[i].TTL, ip, stats[i].Sent, stats[i].NotSent, minPing, maxPing, avgPing, jitter)
+		} else {
+			fmt.Fprintf(w, "%d\t%s\t%d\t%d\t%.1f%%\t%s\t%s\t%s\t%s\n", hops[i].TTL, ip, stats[i].Sent, stats[i].NotSent, stats[i].LossPct, minPing, maxPing, avgPing, jitter)
+		}
 	}
 	return w.Flush()
 }

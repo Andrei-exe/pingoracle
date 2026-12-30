@@ -2,7 +2,7 @@
 
 Each phase ends with something that works. Phases 0 and 1 are detailed. Phases 2 and 3 are only a direction: plan them properly once Phase 1 is in people's hands.
 
-**Now:** Phase 1, step 1.2.
+**Now:** Phase 1, step 1.3.
 
 ## Phase 0: Reality check (one weekend)
 
@@ -36,7 +36,7 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [x] **1.1 Trace the route.** Send probes with TTL 1, 2, 3... until the relay answers.
   - Learn: TTL, how traceroute works, why some hops stay silent.
   - Done when: the hops roughly match `tracert`.
-- [ ] **1.2 Watch every hop over time.** Probe all hops once per second and keep statistics for each.
+- [x] **1.2 Watch every hop over time.** Probe all hops once per second and keep statistics for each.
   - Learn: worker goroutines, `sync`, clean shutdown with `context`.
   - Done when: it runs for 10 minutes, stops cleanly on Ctrl+C, and `go test -race ./...` is clean. (On Windows, `-race` needs a C compiler such as MinGW-w64.)
 - [ ] **1.3 Split the route into zones.** Home (up to the router), ISP, beyond the ISP, Valve.
@@ -52,8 +52,10 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [ ] **1.6 Pick the closest relays.** Replace the fixed default `vie,waw,fra`: probe one relay in every location and keep the 3 locations with the lowest ping. `-pop` still overrides it.
   - Do not use `geo` from the relay list. It is wrong for some locations.
   - Send a few probes to each location, because a single one can get lost.
+  - Then watch one relay in each of the 3 locations at the same time, and let the verdict compare them. Loss on all 3 points to the part they share: home or ISP. Loss on only one points to the way to that location.
+  - The 3 routes share their first hops. Do not start 3 separate `Watch` calls, because a shared hop would get 3 probes per second. Find the shared hops in the traces (same TTL and same IP) and probe them once. Silent hops have no IP to compare, so decide how to treat them.
   - Learn: collecting results from many goroutines, sorting by measurements.
-  - Done when: `ping` without `-pop` picks the 3 locations with the lowest measured ping, and it still works when some locations do not answer.
+  - Done when: `ping` without `-pop` picks the 3 locations with the lowest measured ping, and it still works when some locations do not answer. Watching all 3 sends at most one probe per second to a shared hop.
 - [ ] **1.7 The `check` command.** One command, about 60 seconds, one clear answer, with the numbers below it.
   - Done when: someone who is not technical understands the output without help.
 - [ ] **1.8 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)

@@ -15,6 +15,7 @@ const (
 	StatusTTLExpired               // a router on the way answered: this is one traceroute hop
 	StatusTimeout                  // nobody answered in time
 	StatusError                    // someone answered with an error, e.g. "host unreachable"
+	StatusNotSent                  // the probe never left this PC, e.g. because the Wi-Fi is down
 )
 
 // Result is the outcome of a single probe.

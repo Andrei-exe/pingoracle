@@ -2,7 +2,7 @@
 
 A command-line tool, written in Go, that finds out why Counter-Strike 2 is lagging. It is being built to measure the route from your PC to Valve's relays and tell you where the problem is: your home network, your ISP, or the route beyond it.
 
-> **Work in progress.** Today it can list Valve's relays, ping them and show the route to one of them. Measuring that route over time and the verdict are not built yet. It targets Windows only for now, with Linux support planned for later.
+> **Work in progress.** Today it can list Valve's relays, ping them, show the route to one of them and measure every hop on that route over time. The verdict is not built yet, so you still have to read the numbers yourself. It targets Windows only for now, with Linux support planned for later.
 
 ## Why PingOracle
 
@@ -19,8 +19,8 @@ On Valve's official servers, game traffic passes through a Valve relay before it
 | 1. Find the relays | Download Valve's public list of relay locations | Done |
 | 2. Ping | Measure packet loss, ping and jitter (how much the ping varies) | Done |
 | 3. Trace | Find the routers on the way to a relay | Done |
-| 4. Watch | Measure each of those routers once per second | Next |
-| 5. Split into zones | Separate the home network, the ISP and the networks beyond it | Planned |
+| 4. Watch | Measure each of those routers once per second | Done |
+| 5. Split into zones | Separate the home network, the ISP and the networks beyond it | Next |
 | 6. Verdict | Decide where the problem starts | Planned |
 
 The verdict will be one of these:
@@ -97,6 +97,30 @@ HOP  IP             PING
 A `*` means that the router did not answer in three tries. That is common and is not a problem by itself: here the relay behind it still answers. Each silent router adds a few seconds to the trace.
 
 Without `-pop`, it traces the route to Vienna.
+
+To measure every hop on that route over time:
+
+```bash
+go run ./cmd/pingoracle watch -pop vie
+```
+
+It probes each hop once per second until you press Ctrl+C, then prints the statistics. To make it stop by itself, add a duration, for example `-for 10m`. Sample output after about 11 minutes, shortened and with the addresses of the routers replaced:
+
+```text
+Tracing the route to 146.66.155.66 (Vienna (Austria))
+Measurements for Vienna (Austria) relay started, stop with Ctrl+C
+HOP  IP             SENT  UNSENT  LOSS    MIN   MAX   AVG     JITTER
+1    192.168.1.1    686   0       0.0%    <1ms  1ms   <1ms    0s
+2    10.0.0.1       686   0       1.3%    1ms   3ms   2ms     100µs
+3    198.51.100.7   686   0       0.0%    16ms  37ms  16.6ms  800µs
+4    *              686   0       100.0%  -     -     -       -
+5    146.66.155.66  686   0       0.0%    26ms  28ms  27.2ms  200µs
+Loss at a middle hop matters only if every hop after it has loss too
+```
+
+This route is healthy. Hops 2 and 4 did not answer every probe, but the relay behind them did, so no traffic was lost on the way. The same goes for the 37ms at hop 3: the relay never took longer than 28ms.
+
+`UNSENT` counts the probes that could not leave your PC, for example because the Wi-Fi was down. They are not part of `LOSS`.
 
 ## Safety and privacy
 
