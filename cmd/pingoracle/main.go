@@ -27,6 +27,7 @@ Commands:
   relays   list the Valve relay locations used by CS2
   ping     ping the relay locations closest to you
   trace    show every hop on the way to a relay
+  watch    measure every hop on the way to a relay until you press Ctrl+C
 `
 const probeCount = 10
 
@@ -35,6 +36,13 @@ type pingRow struct {
 	ip    netip.Addr
 	stats probe.Stats
 	err   error
+}
+
+func durationOrLessThanMS(duration time.Duration) string {
+	if duration < time.Millisecond {
+		return "<1ms"
+	}
+	return duration.Round(100 * time.Microsecond).String()
 }
 
 func main() {
@@ -60,6 +68,8 @@ func run(ctx context.Context, args []string) error {
 		return runPing(ctx, args[1:])
 	case "trace":
 		return runTrace(ctx, args[1:])
+	case "watch":
+		return runWatch(ctx, args[1:])
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 		return nil
@@ -256,6 +266,109 @@ func printHops(out io.Writer, hops []probe.Hop) error {
 			ping = "<1ms"
 		}
 		fmt.Fprintf(w, "%d\t%s\t%s\n", hop.TTL, ip, ping)
+	}
+	return w.Flush()
+}
+
+func runWatch(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("watch", flag.ContinueOnError)
+	selectedPop := fs.String("pop", "vie", "single POP code")
+	duration := fs.Duration("for", 0, "how long to run watch for, like 30s or 10m (default: until ctrl+c)")
+	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q (use -pop vie)", fs.Arg(0))
+	}
+	if *duration < 0 {
+		return fmt.Errorf("-for must be positive, got %v", *duration)
+	}
+
+	pops, err := fetchPOPs(ctx)
+	if err != nil {
+		return err
+	}
+
+	desiredPop, err := selectPOPs(pops, *selectedPop)
+	if err != nil {
+		return err
+	}
+	if len(desiredPop) > 1 {
+		return errors.New("watch command only accepts one location")
+	}
+
+	relay := desiredPop[0].Relays[0]
+	icmp, err := probe.NewICMP()
+	if err != nil {
+		return err
+	}
+	defer icmp.Close()
+
+	fmt.Printf("Tracing the route to %s (%s)\n", relay.IP, desiredPop[0].Desc)
+	hops, traceErr := probe.Trace(ctx, icmp, relay.IP)
+	if traceErr != nil {
+		return traceErr
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	if hops[len(hops)-1].Result.Status != probe.StatusReply {
+		return errors.New("relay did not answer")
+	}
+
+	if *duration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *duration)
+		defer cancel()
+		fmt.Printf("Measurements for %s relay started, stop with Ctrl+C (will run for %v)\n", desiredPop[0].Desc, *duration)
+	} else {
+		fmt.Printf("Measurements for %s relay started, stop with Ctrl+C\n", desiredPop[0].Desc)
+	}
+	results := probe.Watch(ctx, icmp, relay.IP, len(hops))
+	stats := probe.SummarizeHops(results)
+	printErr := printStats(os.Stdout, hops, stats)
+	if printErr != nil {
+		return printErr
+	}
+	fmt.Println("Loss at a middle hop matters only if every hop after it has loss too")
+
+	return nil
+}
+
+// printStats writes a table with one row for each hop. hops[i] and stats[i] belong to the
+// same hop. The columns are HOP, IP, SENT, UNSENT, LOSS, MIN, MAX, AVG and JITTER.
+//
+// A hop that was silent during the trace shows "*" as its IP. LOSS is "-" when nothing was
+// sent, because 0% would look like a good result. MIN, MAX, AVG and JITTER are "-" when
+// nothing came back. A MIN, MAX or AVG under a millisecond shows "<1ms". AVG and JITTER
+// are rounded to 0.1ms, like in the ping command.
+func printStats(out io.Writer, hops []probe.Hop, stats []probe.Stats) error {
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "HOP\tIP\tSENT\tUNSENT\tLOSS\tMIN\tMAX\tAVG\tJITTER")
+	for i := range stats {
+		ip := hops[i].Result.From.String()
+		minPing := durationOrLessThanMS(stats[i].Min)
+		maxPing := durationOrLessThanMS(stats[i].Max)
+		avgPing := durationOrLessThanMS(stats[i].Avg)
+		jitter := stats[i].Jitter.Round(100 * time.Microsecond).String()
+		if stats[i].Received == 0 {
+			minPing = "-"
+			maxPing = "-"
+			avgPing = "-"
+			jitter = "-"
+		}
+		if hops[i].Result.Status == probe.StatusTimeout {
+			ip = "*"
+		}
+		if stats[i].Sent == 0 {
+			fmt.Fprintf(w, "%d\t%s\t%d\t%d\t-\t%s\t%s\t%s\t%s\n", hops[i].TTL, ip, stats[i].Sent, stats[i].NotSent, minPing, maxPing, avgPing, jitter)
+		} else {
+			fmt.Fprintf(w, "%d\t%s\t%d\t%d\t%.1f%%\t%s\t%s\t%s\t%s\n", hops[i].TTL, ip, stats[i].Sent, stats[i].NotSent, stats[i].LossPct, minPing, maxPing, avgPing, jitter)
+		}
 	}
 	return w.Flush()
 }

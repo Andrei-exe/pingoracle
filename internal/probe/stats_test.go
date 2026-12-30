@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -167,6 +168,55 @@ func TestSummarizeNotSent(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := Summarize(tt.in, tt.status); got != tt.want {
+				t.Errorf("\n got %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSummarizeHops(t *testing.T) {
+	ms := time.Millisecond
+
+	tests := []struct {
+		name string
+		in   [][]Result
+		want []Stats
+	}{
+		{"no hops", nil, nil},
+		{
+			"routers and a destination",
+			[][]Result{
+				{router(1, 1), router(1, 3)},
+				{silent, silent},
+				{arrived(20), arrived(30)},
+			},
+			[]Stats{
+				{Sent: 2, Received: 2, Min: 1 * ms, Avg: 2 * ms, Max: 3 * ms, Jitter: 2 * ms},
+				{Sent: 2, LossPct: 100},
+				{Sent: 2, Received: 2, Min: 20 * ms, Avg: 25 * ms, Max: 30 * ms, Jitter: 10 * ms},
+			},
+		},
+		{
+			"the destination is the only hop",
+			[][]Result{{arrived(1)}},
+			[]Stats{{Sent: 1, Received: 1, Min: 1 * ms, Avg: 1 * ms, Max: 1 * ms}},
+		},
+		{
+			// The route got longer, so the last probe ran out of TTL one router too early.
+			"a router answers in place of the destination",
+			[][]Result{
+				{router(1, 1), router(1, 1)},
+				{arrived(20), router(9, 15)},
+			},
+			[]Stats{
+				{Sent: 2, Received: 2, Min: 1 * ms, Avg: 1 * ms, Max: 1 * ms},
+				{Sent: 2, Received: 1, LossPct: 50, Min: 20 * ms, Avg: 20 * ms, Max: 20 * ms},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := SummarizeHops(tt.in); !slices.Equal(got, tt.want) {
 				t.Errorf("\n got %+v\nwant %+v", got, tt.want)
 			}
 		})

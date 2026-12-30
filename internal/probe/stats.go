@@ -70,3 +70,18 @@ func Summarize(results []Result, want Status) Stats {
 
 	return stats
 }
+
+// SummarizeHops computes the Stats of every hop from the results of Watch. The last hop
+// must be the destination, so its good answer is StatusReply. All the others are routers
+// on the way, so theirs is StatusTTLExpired.
+func SummarizeHops(results [][]Result) []Stats {
+	stats := make([]Stats, len(results))
+	for i, result := range results {
+		if i == len(results)-1 {
+			stats[i] = Summarize(result, StatusReply)
+		} else {
+			stats[i] = Summarize(result, StatusTTLExpired)
+		}
+	}
+	return stats
+}

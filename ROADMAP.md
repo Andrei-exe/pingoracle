@@ -52,8 +52,10 @@ Goal: a friend runs one command and learns whose fault the lag is.
 - [ ] **1.6 Pick the closest relays.** Replace the fixed default `vie,waw,fra`: probe one relay in every location and keep the 3 locations with the lowest ping. `-pop` still overrides it.
   - Do not use `geo` from the relay list. It is wrong for some locations.
   - Send a few probes to each location, because a single one can get lost.
+  - Then watch one relay in each of the 3 locations at the same time, and let the verdict compare them. Loss on all 3 points to the part they share: home or ISP. Loss on only one points to the way to that location.
+  - The 3 routes share their first hops. Do not start 3 separate `Watch` calls, because a shared hop would get 3 probes per second. Find the shared hops in the traces (same TTL and same IP) and probe them once. Silent hops have no IP to compare, so decide how to treat them.
   - Learn: collecting results from many goroutines, sorting by measurements.
-  - Done when: `ping` without `-pop` picks the 3 locations with the lowest measured ping, and it still works when some locations do not answer.
+  - Done when: `ping` without `-pop` picks the 3 locations with the lowest measured ping, and it still works when some locations do not answer. Watching all 3 sends at most one probe per second to a shared hop.
 - [ ] **1.7 The `check` command.** One command, about 60 seconds, one clear answer, with the numbers below it.
   - Done when: someone who is not technical understands the output without help.
 - [ ] **1.8 Release v0.1.** GitHub Actions, a Windows `.exe`, a README with a screenshot. (Claude)

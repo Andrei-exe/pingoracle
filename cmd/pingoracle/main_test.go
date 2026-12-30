@@ -43,6 +43,51 @@ func TestPrintHops(t *testing.T) {
 	}
 }
 
+func TestPrintStats(t *testing.T) {
+	addr := netip.MustParseAddr
+	ms, us := time.Millisecond, time.Microsecond
+	hops := []probe.Hop{
+		{TTL: 1, Result: probe.Result{Status: probe.StatusTTLExpired, From: addr("192.168.1.1")}},
+		{TTL: 2, Result: probe.Result{Status: probe.StatusTTLExpired, From: addr("198.51.100.2"), RTT: 16 * ms}},
+		{TTL: 3, Result: probe.Result{Status: probe.StatusTimeout}},
+		{TTL: 4, Result: probe.Result{Status: probe.StatusTTLExpired, From: addr("198.51.100.4"), RTT: 20 * ms}},
+		{TTL: 5, Result: probe.Result{Status: probe.StatusReply, From: addr("192.0.2.7"), RTT: 28 * ms}},
+	}
+	stats := []probe.Stats{
+		{Sent: 600, Received: 600, Max: 3 * ms, Avg: 400 * us, Jitter: 512 * us},
+		{Sent: 600, Received: 360, LossPct: 40, Min: 16 * ms, Max: 21 * ms, Avg: 16040 * us, Jitter: 1260 * us},
+		{Sent: 600, LossPct: 100},
+		{NotSent: 600},
+		{Sent: 590, NotSent: 10, Received: 590, Min: 28 * ms, Max: 35 * ms, Avg: 28512 * us, Jitter: 731 * us},
+	}
+	want := [][]string{
+		{"HOP", "IP", "SENT", "UNSENT", "LOSS", "MIN", "MAX", "AVG", "JITTER"},
+		{"1", "192.168.1.1", "600", "0", "0.0%", "<1ms", "3ms", "<1ms", "500µs"},
+		{"2", "198.51.100.2", "600", "0", "40.0%", "16ms", "21ms", "16ms", "1.3ms"},
+		{"3", "*", "600", "0", "100.0%", "-", "-", "-", "-"},
+		{"4", "198.51.100.4", "0", "600", "-", "-", "-", "-", "-"},
+		{"5", "192.0.2.7", "590", "10", "0.0%", "28ms", "35ms", "28.5ms", "700µs"},
+	}
+
+	var out strings.Builder
+	if err := printStats(&out, hops, stats); err != nil {
+		t.Fatal(err)
+	}
+	// Compare the cells, not the spaces between them.
+	var got [][]string
+	for line := range strings.Lines(out.String()) {
+		got = append(got, strings.Fields(line))
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d lines, want %d:\n%s", len(got), len(want), out.String())
+	}
+	for i := range want {
+		if !slices.Equal(got[i], want[i]) {
+			t.Errorf("line %d\n got %q\nwant %q", i, got[i], want[i])
+		}
+	}
+}
+
 func TestSelectPOPs(t *testing.T) {
 	pops := []steam.POP{{Code: "ams"}, {Code: "fra"}, {Code: "vie"}, {Code: "waw"}}
 
