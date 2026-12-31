@@ -55,7 +55,7 @@ go vet ./...
 gofmt -l .                       # must print nothing
 ```
 
-I develop on Windows. `icmp_windows.go` and its test are only compiled there.
+I develop on Windows. The `*_windows.go` files and their tests are only compiled there.
 
 ## Layout
 
@@ -64,6 +64,7 @@ I develop on Windows. `icmp_windows.go` and its test are only compiled there.
 | `cmd/pingoracle` | CLI: arguments and printing, no logic |
 | `internal/steam` | Downloads and parses Valve's relay list |
 | `internal/probe` | Sends ICMP probes, computes loss and jitter |
+| `internal/route` | Works out who owns each hop: home, ISP, beyond it, Valve |
 | `internal/diagnose` | Turns measurements into a verdict (Phase 1, does not exist yet) |
 
 Keep `diagnose` free of network calls. It takes measurements and returns a verdict, so it can be tested with made-up data.
