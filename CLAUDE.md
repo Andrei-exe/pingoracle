@@ -83,6 +83,7 @@ The verdict is only worth something if it is right. These rules come before nice
 - **"Not sure" is a valid verdict.** Every verdict has a confidence level and shows the numbers behind it.
 - **A probe that cannot be sent is data too.** During long measurements, record it and keep going: it may be the user's Wi-Fi dropping.
 - **Routes share their first hops.** Trace one relay per location, and never probe a shared hop more than once per second in total.
+- **Never download anything while measuring.** We would cause the lag ourselves and blame the ISP for it. The only exception is the bufferbloat test, which does it on purpose.
 
 About Valve's relay list (checked in December 2026):
 
@@ -99,6 +100,7 @@ Ask me before changing any of these.
 - **Never touch the game.** No reading CS2's memory, no injection, no hooks, no packet capture of game traffic. At most, check whether the `cs2.exe` process is running. We must not give anti-cheat a reason to flag a user.
 - **Be gentle.** At most one probe per second to each relay or hop, unless I start a short test on purpose.
 - **Privacy.** Nothing leaves the PC without a clear opt-in. The server stores ISP, city and measurements, never the user's IP. Anything shared must hide the user's public IP and local network details.
+- **IP to ASN lookup is offline.** We download the iptoasn.com table on the first run and search it on the user's PC. An online lookup would send their hops to a third party.
 - **No blaming an ISP on thin data.** Public pages need a minimum number of users before they name one.
 - **The GUI is a desktop app, not a page in the browser.** We use Wails v3 with Vue and Tailwind, starting in Phase 2. It calls the same `internal/` packages as the CLI.
 
