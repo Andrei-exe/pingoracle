@@ -40,7 +40,7 @@ Goal: a friend runs one command and learns whose fault the lag is.
   - Learn: worker goroutines, `sync`, clean shutdown with `context`.
   - Done when: it runs for 10 minutes, stops cleanly on Ctrl+C, and `go test -race ./...` is clean. (On Windows, `-race` needs a C compiler such as MinGW-w64.)
 - [ ] **1.3 Split the route into zones.** Home (up to the router), ISP, beyond the ISP, Valve.
-  - Four parts: `Gateway` (written), the IP to ASN table (written), `LabelHops`, and finding out who the ISP is.
+  - Four parts: `Gateway` (written), the IP to ASN table (written), `LabelHops` (written), and finding out who the ISP is.
   - The ISP is the network that owns the user's public address. We cannot take it from the route: on 2027-01-01, the first public hop towards Warsaw, Stockholm and Virginia was already a carrier.
     - Ask for the public address with STUN, once per run and before measuring. Use Cloudflare's server, because Cloudflare already sees the address when we download the table.
     - Show a notice before sending the request, and add a way to turn it off. The README lists every server we contact and what it can see.
