@@ -80,6 +80,7 @@ The verdict is only worth something if it is right. These rules come before nice
 - **We only see as far as the Valve relay.** The path from the relay to the game server is hidden. Never claim to know what happens there.
 - **Traceroute shows the way there, not the way back.** The return path can differ, so say "near this hop", not "this router is broken".
 - **A private IP does not mean the user's home.** ISPs use private and 100.64.0.0/10 addresses inside their own network.
+- **The first public network on a route is not always the ISP.** It can be the carrier behind it. An ISP can also have several AS numbers, so compare the organization names too.
 - **"Not sure" is a valid verdict.** Every verdict has a confidence level and shows the numbers behind it.
 - **A probe that cannot be sent is data too.** During long measurements, record it and keep going: it may be the user's Wi-Fi dropping.
 - **Routes share their first hops.** Trace one relay per location, and never probe a shared hop more than once per second in total.
@@ -91,6 +92,7 @@ About Valve's relay list (checked in December 2026):
 - `geo` is normally `[longitude, latitude]`, but it is swapped for some POPs (`dfra`, `dvie`, `dlhr`) and wrong for others (`dsto`). Do not trust it for a map.
 - `typical_pings` holds the usual ping between POPs. It can help estimate the total ping to a server region.
 - The endpoint is not officially documented. Handle format changes with a clear error.
+- Some relays are not in Valve's own network (AS32590), for example the ones in China and `dfra`. Do not recognize a relay by who owns its address.
 
 ## Decisions already made
 
@@ -99,8 +101,9 @@ Ask me before changing any of these.
 - **No administrator rights.** We use the Windows ICMP API (`IcmpSendEcho`), not raw sockets.
 - **Never touch the game.** No reading CS2's memory, no injection, no hooks, no packet capture of game traffic. At most, check whether the `cs2.exe` process is running. We must not give anti-cheat a reason to flag a user.
 - **Be gentle.** At most one probe per second to each relay or hop, unless I start a short test on purpose.
-- **Privacy.** Nothing leaves the PC without a clear opt-in. The server stores ISP, city and measurements, never the user's IP. Anything shared must hide the user's public IP and local network details.
+- **Privacy.** Nothing leaves the PC without a clear opt-in, except the STUN request below. The server stores ISP, city and measurements, never the user's IP. Anything shared must hide the user's public IP and local network details.
 - **IP to ASN lookup is offline.** We download the iptoasn.com table on the first run and search it on the user's PC. An online lookup would send their hops to a third party.
+- **We find the ISP with STUN, on by default.** We ask Cloudflare's server for the user's public IP. Every time, in the CLI and the GUI, tell the user before we send the request, in plain words: who sees their IP, why, and how to turn it off. Never save, print or share the address. Keep only the network that owns it.
 - **No blaming an ISP on thin data.** Public pages need a minimum number of users before they name one.
 - **The GUI is a desktop app, not a page in the browser.** We use Wails v3 with Vue and Tailwind, starting in Phase 2. It calls the same `internal/` packages as the CLI.
 

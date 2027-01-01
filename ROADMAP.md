@@ -40,7 +40,12 @@ Goal: a friend runs one command and learns whose fault the lag is.
   - Learn: worker goroutines, `sync`, clean shutdown with `context`.
   - Done when: it runs for 10 minutes, stops cleanly on Ctrl+C, and `go test -race ./...` is clean. (On Windows, `-race` needs a C compiler such as MinGW-w64.)
 - [ ] **1.3 Split the route into zones.** Home (up to the router), ISP, beyond the ISP, Valve.
-  - Three parts, in this order: `Gateway` (written), the IP to ASN table, then the function that labels each hop.
+  - Four parts: `Gateway` (written), the IP to ASN table (written), `LabelHops`, and finding out who the ISP is.
+  - The ISP is the network that owns the user's public address. We cannot take it from the route: on 2027-01-01, the first public hop towards Warsaw, Stockholm and Virginia was already a carrier.
+    - Ask for the public address with STUN, once per run and before measuring. Use Cloudflare's server, because Cloudflare already sees the address when we download the table.
+    - Show a notice before sending the request, and add a way to turn it off. The README lists every server we contact and what it can see.
+    - Accept an answer only if it has our random transaction ID. Reject broken packets with an error.
+    - If it is turned off or fails, the ISP is unknown. Measure anyway, with a more careful verdict.
   - The table comes from iptoasn.com. It is public domain and about 9 MB zipped.
     - Download it on the first run, before measuring, and keep it in `os.UserCacheDir()`.
     - Use it for 30 days without asking the server. After that, send a conditional request. A 304 answer means it did not change, so use it for another 30 days. (Checked on 2026-12-31: the server answers 304 to both `If-None-Match` and `If-Modified-Since`.)
